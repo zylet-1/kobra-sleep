@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src http: https:">
+<title>Kobra Sleep</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 24px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0b1220; color: #e2e8f0; text-align: center;
+  }
+  h1 { font-size: 30px; margin: 4px 0 6px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 24px; }
+  label { display: block; text-align: left; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+  input {
+    width: 100%; font-size: 18px; padding: 13px 14px; border-radius: 12px;
+    border: 1px solid #334155; background: #0f172a; color: #fff; outline: none;
+  }
+  input:focus { border-color: #38bdf8; }
+  .hint { text-align: left; font-size: 12px; color: #64748b; margin-top: 6px; }
+  #statusBox {
+    margin: 24px 0; padding: 18px; border-radius: 16px;
+    background: #0f172a; border: 1px solid #1e293b;
+  }
+  #stateIcon { font-size: 44px; line-height: 1.1; }
+  #state { font-size: 21px; font-weight: 600; margin-top: 6px; }
+  #detail { font-size: 13px; color: #94a3b8; margin-top: 6px; min-height: 18px; }
+  button {
+    width: 100%; font-size: 21px; font-weight: 600; padding: 17px;
+    margin: 8px 0; border: 0; border-radius: 16px; cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: wait; }
+  #wake { background: #22c55e; color: #052e12; }
+  #sleep { background: #334155; color: #fff; }
+  button:active:not(:disabled) { transform: scale(.99); }
+  .note { font-size: 12px; color: #64748b; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>🖨️ Kobra Sleep</h1>
+  <div class="sub">Anycubic Kobra 3 V2 · Rinkhals · port 7130</div>
+
+  <label for="ip">Adres IP drukarki</label>
+  <input id="ip" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
+         placeholder="np. 100.78.76.74">
+  <div class="hint">Adres zapisuje się automatycznie. Możesz też wpisać IP z portem, np. 192.168.1.50:7130.</div>
+
+  <div id="statusBox">
+    <div id="stateIcon">⏳</div>
+    <div id="state">Łączenie z drukarką…</div>
+    <div id="detail"></div>
+  </div>
+
+  <button id="wake">☀️ Obudź drukarkę</button>
+  <button id="sleep">🌙 Uśpij drukarkę</button>
+
+  <div class="note">To jest sen, a nie wyłączenie zasilania. Drukarka wyłączona
+  przełącznikiem nie ma sieci i nie obudzi się przez IP.</div>
+
+<script>
+  const DEFAULT_IP = '100.78.76.74';
+  const ipInput = document.getElementById('ip');
+  const stateEl = document.getElementById('state');
+  const iconEl = document.getElementById('stateIcon');
+  const detailEl = document.getElementById('detail');
+  const wakeBtn = document.getElementById('wake');
+  const sleepBtn = document.getElementById('sleep');
+  let busy = false;
+
+  ipInput.value = localStorage.getItem('kobraSleepIp') || DEFAULT_IP;
+  ipInput.addEventListener('input', () => {
+    localStorage.setItem('kobraSleepIp', ipInput.value.trim());
+    refreshStatus();
+  });
+
+  function baseUrl() {
+    let host = ipInput.value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    if (!host) host = DEFAULT_IP;
+    if (!/:\d+$/.test(host)) host += ':7130';
+    return 'http://' + host;
+  }
+
+  async function fetchWithTimeout(url, options = {}, ms = 4000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function showState(state, detail) {
+    if (state === 'sleep') {
+      iconEl.textContent = '🌙';
+      stateEl.textContent = 'Drukarka uśpiona';
+    } else if (state === 'awake') {
+      iconEl.textContent = '☀️';
+      stateEl.textContent = 'Drukarka obudzona';
+    } else {
+      iconEl.textContent = '❌';
+      stateEl.textContent = 'Brak połączenia z drukarką';
+    }
+    detailEl.textContent = detail || '';
+  }
+
+  async function refreshStatus() {
+    if (busy) return;
+    try {
+      const r = await fetchWithTimeout(baseUrl() + '/status');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      const time = new Date().toLocaleTimeString('pl-PL');
+      showState(j.state, 'Ostatnie sprawdzenie: ' + time);
+    } catch (e) {
+      showState(null, 'Sprawdź, czy drukarka jest włączona, aplikacja Kobra Sleep działa ' +
+        'w Rinkhals, a adres IP jest poprawny (ta sama sieć Wi-Fi albo Tailscale).');
+    }
+  }
+
+  async function sendCommand(cmd, label) {
+    if (busy) return;
+    busy = true;
+    wakeBtn.disabled = true;
+    sleepBtn.disabled = true;
+    detailEl.textContent = label + '…';
+    try {
+      const r = await fetchWithTimeout(baseUrl() + '/' + cmd, { method: 'POST' }, 10000);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json().catch(() => ({}));
+      if (j.state) showState(j.state, cmd === 'wake_on' ? 'Wysłano wake_on ☀️' : 'Wysłano sleep_off 🌙');
+    } catch (e) {
+      showState(null, 'Nie udało się wysłać komendy ' + cmd + '. Drukarka może być ' +
+        'wyłączona albo poza zasięgiem sieci.');
+    } finally {
+      busy = false;
+      wakeBtn.disabled = false;
+      sleepBtn.disabled = false;
+      setTimeout(refreshStatus, 600);
+    }
+  }
+
+  wakeBtn.addEventListener('click', () => sendCommand('wake_on', 'Budzenie drukarki'));
+  sleepBtn.addEventListener('click', () => sendCommand('sleep_off', 'Usypianie drukarki'));
+
+  refreshStatus();
+  setInterval(refreshStatus, 5000);
+</script>
+</body>
+</html>

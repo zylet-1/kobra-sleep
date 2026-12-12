@@ -1,0 +1,55 @@
+{
+  "author": "Muse dla Oskara",
+  "build": {
+    "appId": "pl.oskar.kobrasleep",
+    "directories": {
+      "output": "../dist"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "artifactName": "Kobra-Sleep-${version}-${arch}.AppImage",
+      "category": "Utility",
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "AppImage"
+        }
+      ]
+    },
+    "productName": "Kobra Sleep",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "Kobra-Sleep-${version}-x64.exe"
+    }
+  },
+  "description": "Usypianie i budzenie drukarki Anycubic Kobra 3 V2 przez IP (Rinkhals, port 7130)",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "name": "kobra-sleep",
+  "scripts": {
+    "dist": "electron-builder --linux AppImage --x64",
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "version": "1.0.0"
+}
