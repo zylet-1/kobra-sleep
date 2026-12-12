@@ -1,3 +1,5 @@
+if [ "$1" = "version" ]; then echo 1.0; exit 0; fi
+
 source /useremain/rinkhals/.current/tools.sh
 
 APP_ROOT=$(dirname $(realpath $0))
@@ -29,5 +31,5 @@ case "$1" in
     status) status ;;
     start) start ;;
     stop) stop ;;
-    *) echo "Usage: $0 {status|start|stop}" >&2; exit 1 ;;
+    *) echo "Usage: $0 {status|start|stop|version}" >&2; exit 1 ;;
 esac
