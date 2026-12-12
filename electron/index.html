@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,22 +43,22 @@
   <h1>🖨️ Kobra Sleep</h1>
   <div class="sub">Anycubic Kobra 3 V2 · Rinkhals · port 7130</div>
 
-  <label for="ip">Adres IP drukarki</label>
+  <label for="ip">Printer IP address</label>
   <input id="ip" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
-         placeholder="np. 100.78.76.74">
-  <div class="hint">Adres zapisuje się automatycznie. Możesz też wpisać IP z portem, np. 192.168.1.50:7130.</div>
+         placeholder="e.g. 100.78.76.74">
+  <div class="hint">The address is saved automatically. You can also enter an IP with a port, e.g. 192.168.1.50:7130.</div>
 
   <div id="statusBox">
     <div id="stateIcon">⏳</div>
-    <div id="state">Łączenie z drukarką…</div>
+    <div id="state">Connecting to the printer…</div>
     <div id="detail"></div>
   </div>
 
-  <button id="wake">☀️ Obudź drukarkę</button>
-  <button id="sleep">🌙 Uśpij drukarkę</button>
+  <button id="wake">☀️ Wake up the printer</button>
+  <button id="sleep">🌙 Put the printer to sleep</button>
 
-  <div class="note">To jest sen, a nie wyłączenie zasilania. Drukarka wyłączona
-  przełącznikiem nie ma sieci i nie obudzi się przez IP.</div>
+  <div class="note">This is sleep, not power-off. A printer switched off at the
+  power switch has no network and will not wake up over IP.</div>
 
 <script>
   const DEFAULT_IP = '100.78.76.74';
@@ -96,13 +96,13 @@
   function showState(state, detail) {
     if (state === 'sleep') {
       iconEl.textContent = '🌙';
-      stateEl.textContent = 'Drukarka uśpiona';
+      stateEl.textContent = 'Printer asleep';
     } else if (state === 'awake') {
       iconEl.textContent = '☀️';
-      stateEl.textContent = 'Drukarka obudzona';
+      stateEl.textContent = 'Printer awake';
     } else {
       iconEl.textContent = '❌';
-      stateEl.textContent = 'Brak połączenia z drukarką';
+      stateEl.textContent = 'No connection to the printer';
     }
     detailEl.textContent = detail || '';
   }
@@ -113,11 +113,11 @@
       const r = await fetchWithTimeout(baseUrl() + '/status');
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      const time = new Date().toLocaleTimeString('pl-PL');
-      showState(j.state, 'Ostatnie sprawdzenie: ' + time);
+      const time = new Date().toLocaleTimeString('en-GB');
+      showState(j.state, 'Last checked: ' + time);
     } catch (e) {
-      showState(null, 'Sprawdź, czy drukarka jest włączona, aplikacja Kobra Sleep działa ' +
-        'w Rinkhals, a adres IP jest poprawny (ta sama sieć Wi-Fi albo Tailscale).');
+      showState(null, 'Check that the printer is on, the Kobra Sleep app is running ' +
+        'in Rinkhals, and the IP address is correct (same Wi-Fi network or Tailscale).');
     }
   }
 
@@ -131,10 +131,10 @@
       const r = await fetchWithTimeout(baseUrl() + '/' + cmd, { method: 'POST' }, 10000);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json().catch(() => ({}));
-      if (j.state) showState(j.state, cmd === 'wake_on' ? 'Wysłano wake_on ☀️' : 'Wysłano sleep_off 🌙');
+      if (j.state) showState(j.state, cmd === 'wake_on' ? 'Sent wake_on ☀️' : 'Sent sleep_off 🌙');
     } catch (e) {
-      showState(null, 'Nie udało się wysłać komendy ' + cmd + '. Drukarka może być ' +
-        'wyłączona albo poza zasięgiem sieci.');
+      showState(null, 'Failed to send the ' + cmd + ' command. The printer may be ' +
+        'switched off or out of network range.');
     } finally {
       busy = false;
       wakeBtn.disabled = false;
@@ -143,8 +143,8 @@
     }
   }
 
-  wakeBtn.addEventListener('click', () => sendCommand('wake_on', 'Budzenie drukarki'));
-  sleepBtn.addEventListener('click', () => sendCommand('sleep_off', 'Usypianie drukarki'));
+  wakeBtn.addEventListener('click', () => sendCommand('wake_on', 'Waking up the printer'));
+  sleepBtn.addEventListener('click', () => sendCommand('sleep_off', 'Putting the printer to sleep'));
 
   refreshStatus();
   setInterval(refreshStatus, 5000);

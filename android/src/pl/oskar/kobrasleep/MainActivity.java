@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Anycubic Kobra 3 V2 — usypianie i budzenie przez IP");
+        subtitle.setText("Anycubic Kobra 3 V2 — sleep and wake over IP");
         subtitle.setTextSize(15);
         subtitle.setTextColor(Color.parseColor("#94A3B8"));
         subtitle.setGravity(Gravity.CENTER);
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         root.addView(subtitle);
 
         TextView ipLabel = new TextView(this);
-        ipLabel.setText("Adres IP drukarki:");
+        ipLabel.setText("Printer IP address:");
         ipLabel.setTextColor(Color.WHITE);
         ipLabel.setTextSize(16);
         root.addView(ipLabel);
@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
         root.addView(ipField);
 
         statusView = new TextView(this);
-        statusView.setText("Stan: sprawdzam…");
+        statusView.setText("State: checking…");
         statusView.setTextSize(20);
         statusView.setTextColor(Color.WHITE);
         statusView.setGravity(Gravity.CENTER);
@@ -80,26 +80,26 @@ public class MainActivity extends Activity {
         root.addView(statusView);
 
         Button wake = new Button(this);
-        wake.setText("☀️ Obudź (wake_on)");
+        wake.setText("☀️ Wake up (wake_on)");
         wake.setTextSize(20);
-        wake.setOnClickListener(v -> sendCommand("wake_on", "Budzę drukarkę…"));
+        wake.setOnClickListener(v -> sendCommand("wake_on", "Waking up the printer…"));
         root.addView(wake);
 
         Button sleep = new Button(this);
-        sleep.setText("🌙 Uśpij (sleep_off)");
+        sleep.setText("🌙 Put to sleep (sleep_off)");
         sleep.setTextSize(20);
-        sleep.setOnClickListener(v -> sendCommand("sleep_off", "Usypiam drukarkę…"));
+        sleep.setOnClickListener(v -> sendCommand("sleep_off", "Putting the printer to sleep…"));
         root.addView(sleep);
 
         Button refresh = new Button(this);
-        refresh.setText("🔄 Sprawdź status");
+        refresh.setText("🔄 Check status");
         refresh.setTextSize(17);
         refresh.setOnClickListener(v -> refreshStatus());
         root.addView(refresh);
 
         TextView note = new TextView(this);
-        note.setText("Telefon musi być w tej samej sieci Wi-Fi co drukarka albo połączony z Tailscale. "
-                + "To jest sen, a nie wyłączenie zasilania — drukarka wyłączona przełącznikiem nie obudzi się przez IP.");
+        note.setText("The phone must be on the same Wi-Fi network as the printer or connected to Tailscale. "
+                + "This is sleep, not power-off — a printer switched off at the power switch will not wake up over IP.");
         note.setTextSize(13);
         note.setTextColor(Color.parseColor("#94A3B8"));
         note.setGravity(Gravity.CENTER);
@@ -158,21 +158,21 @@ public class MainActivity extends Activity {
 
     private void showStateFromJson(String json) {
         if (json.contains("\"sleep\"")) {
-            setStatus("Stan: uśpiona 🌙");
+            setStatus("State: asleep 🌙");
         } else if (json.contains("\"awake\"")) {
-            setStatus("Stan: obudzona ☀️");
+            setStatus("State: awake ☀️");
         } else {
-            setStatus("Stan: " + json);
+            setStatus("State: " + json);
         }
     }
 
     private void refreshStatus() {
-        setStatus("Stan: sprawdzam…");
+        setStatus("State: checking…");
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
                 showStateFromJson(http("GET", "/status"));
             } catch (Exception e) {
-                setStatus("Brak połączenia z drukarką ❌\nSprawdź IP i czy drukarka jest włączona.");
+                setStatus("No connection to the printer ❌\nCheck the IP and whether the printer is on.");
             }
         });
     }
@@ -183,10 +183,10 @@ public class MainActivity extends Activity {
             try {
                 String result = http("POST", "/" + command);
                 showStateFromJson(result);
-                toast("wake_on".equals(command) ? "Drukarka obudzona ☀️" : "Drukarka uśpiona 🌙");
+                toast("wake_on".equals(command) ? "Printer awake ☀️" : "Printer asleep 🌙");
             } catch (Exception e) {
-                setStatus("Nie udało się wysłać komendy ❌\nSprawdź IP i czy drukarka jest włączona.");
-                toast("Błąd połączenia z drukarką");
+                setStatus("Failed to send the command ❌\nCheck the IP and whether the printer is on.");
+                toast("Printer connection error");
             }
         });
     }

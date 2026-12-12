@@ -1,89 +1,89 @@
 # Kobra Sleep
 
-Aplikacja do usypiania i budzenia drukarki Anycubic Kobra 3 V2 (Rinkhals)
-z telefonu, komputera i przez Muse.
+An app for putting an Anycubic Kobra 3 V2 printer (Rinkhals) to sleep and
+waking it up from a phone, a computer, and via Muse.
 
-## Jak to działa
+## How it works
 
-- Na drukarce (Rinkhals) działa mały serwer `printer/kobra_sleep.py` na porcie **7130**.
-- Telefon/komputer w tej samej sieci Wi-Fi albo w Tailscale otwiera:
-  - `http://IP-DRUKARKI:7130/` — strona z przyciskami Obudź / Uśpij
-  - Muse używa adresu Tailscale drukarki: `http://100.78.76.74:7130/`
-- Komendy:
-  - `POST /sleep_off` — grzałki wyłączone (M104/M140 S0), silniki wyłączone (M84),
-    wentylator wyłączony, podświetlenie ekranu wyłączone (jeśli system pozwoli).
-  - `POST /wake_on` — podświetlenie ekranu włączone, sygnał buzzera, stan „awake”.
-  - `GET /status` — aktualny stan: `awake` albo `sleep`.
+- A small server, `printer/kobra_sleep.py`, runs on the printer (Rinkhals)
+  on port **7130**.
+- A phone/computer on the same Wi-Fi network or on Tailscale opens:
+  - `http://PRINTER-IP:7130/` — a page with Wake up / Put to sleep buttons
+  - Muse uses the printer's Tailscale address: `http://100.78.76.74:7130/`
+- Commands:
+  - `POST /sleep_off` — heaters off (M104/M140 S0), motors off (M84),
+    fan off, screen backlight off (if the system allows it).
+  - `POST /wake_on` — screen backlight on, buzzer beep, state "awake".
+  - `GET /status` — current state: `awake` or `sleep`.
 
-## Ważne ograniczenie
+## Important limitation
 
-To jest **sen**, a nie wyłączenie zasilania. Drukarka wyłączona przełącznikiem
-zasilania nie ma sieci ani IP, więc nie da się jej obudzić przez internet —
-żadna aplikacja tego nie zmieni. Do prawdziwego włączania/wyłączania zasilania
-potrzebne jest inteligentne gniazdko (smart plug) sterowane przez Wi-Fi.
+This is **sleep**, not power-off. A printer switched off at the power switch
+has no network and no IP, so it cannot be woken over the internet —
+no app can change that. For real power on/off you need a Wi-Fi smart plug.
 
-W trybie snu drukarka pobiera mało prądu (głównie elektronika i sieć),
-ale nadal jest włączona i osiągalna przez IP/Tailscale.
+In sleep mode the printer uses little power (mainly the electronics and
+network), but it is still on and reachable over IP/Tailscale.
 
-## Instalacja na drukarce (Rinkhals)
+## Installing on the printer (Rinkhals)
 
-Paczka: `kobra-sleep-rinkhals-app.zip` (katalog `kobra-sleep/` z `app.json`,
-`app.sh`, `kobra_sleep.py` i `.enabled`, więc aplikacja startuje sama po
-restarcie drukarki). Klienci gotowi: `dist/kobra-sleep.apk` (Android) i
-`dist/Kobra-Sleep-1.0.0-x86_64.AppImage` (Linux/Bazzite); oba mają wstępnie
-wpisany adres Tailscale drukarki `100.78.76.74`.
+Package: `kobra-sleep-rinkhals-app.zip` (the `kobra-sleep/` directory with
+`app.json`, `app.sh`, `kobra_sleep.py`, and `.enabled`, so the app starts by
+itself after a printer restart). Ready-made clients: `dist/kobra-sleep.apk`
+(Android) and `dist/Kobra-Sleep-1.0.0-x86_64.AppImage` (Linux/Bazzite); both
+have the printer's Tailscale address `100.78.76.74` pre-filled.
 
-Gdy Oskar włączy drukarkę:
-1. Skopiować katalog `kobra-sleep/` do `/useremain/home/rinkhals/apps/`
-   na drukarce (SSH/SCP przez Tailscale), `chmod +x app.sh`.
-2. Uruchomić `app.sh start` albo zrestartować drukarkę; sprawdzić
-   `GET http://100.78.76.74:7130/status` przez proxy Tailscale.
-3. Najpierw przetestować `POST /wake_on` (bezpieczne: ekran + buzzer),
-   potem `POST /sleep_off` tylko gdy Oskar patrzy na drukarkę i potwierdzi,
-   czy ekran faktycznie gaśnie (backlight jest best-effort).
+Once Oskar turns the printer on:
+1. Copy the `kobra-sleep/` directory to `/useremain/home/rinkhals/apps/`
+   on the printer (SSH/SCP over Tailscale), `chmod +x app.sh`.
+2. Run `app.sh start` or restart the printer; check
+   `GET http://100.78.76.74:7130/status` through the Tailscale proxy.
+3. First test `POST /wake_on` (safe: screen + buzzer),
+   then `POST /sleep_off` only while Oskar is watching the printer and can
+   confirm whether the screen actually goes dark (the backlight is best-effort).
 
-## Jak zrobić aplikację Rinkhals w pliku .swu
+## How to build a Rinkhals app as a .swu file
 
-Tak zbudowano pliki `app-kobra-sleep-*.swu` z Release v1.0.0.
+This is how the `app-kobra-sleep-*.swu` files in Release v1.0.0 were built.
 
-### 1. Struktura aplikacji
+### 1. App structure
 
-Katalog z nazwą aplikacji (u nas `kobra-sleep/`), a w nim minimum:
+A directory named after the app (here `kobra-sleep/`), containing at minimum:
 
-- `app.json` — manifest: nazwa, wersja, opis, zależności
-- `app.sh` — skrypt z akcjami `start`, `stop`, `status` i `version`
-- pliki aplikacji, u nas `kobra_sleep.py`
+- `app.json` — manifest: name, version, description, dependencies
+- `app.sh` — script with `start`, `stop`, `status`, and `version` actions
+- the app files, here `kobra_sleep.py`
 
-### 2. Pakiet instalacyjny
+### 2. Installation package
 
-Do katalogu roboczego wkładasz standardowy `update.sh` z repozytorium
-Rinkhals.Apps (folder `build/`) oraz katalog swojej aplikacji. Całość
-pakujesz:
+Put the standard `update.sh` from the Rinkhals.Apps repository
+(`build/` folder) and your app directory into a working directory.
+Pack it all up:
 
 ```bash
 tar -cf setup.tar .
 gzip setup.tar
 ```
 
-### 3. Plik .swu
+### 3. The .swu file
 
-`setup.tar.gz` wkładasz do folderu `update_swu` i zipujesz bez kompresji,
-z hasłem zależnym od modelu drukarki:
+Put `setup.tar.gz` into an `update_swu` folder and zip it without
+compression, with a password that depends on the printer model:
 
 ```bash
-zip -0 -P HASŁO_MODELU -r app-nazwa.swu update_swu
+zip -0 -P MODEL_PASSWORD -r app-name.swu update_swu
 ```
 
-Hasła dla modeli (K2P/K3, KS1, K3M) są w skrypcie `build/tools.sh`
-w repozytorium rinkhals-community/Rinkhals.Apps. Każdy model ma inne
-hasło, dlatego robi się osobny .swu dla każdego modelu:
+The passwords for the models (K2P/K3, KS1, K3M) are in the `build/tools.sh`
+script in the rinkhals-community/Rinkhals.Apps repository. Each model has a
+different password, so a separate .swu is made for each model:
 
 - `app-kobra-sleep-k2p-k3.swu` — Kobra 2 Pro / 3 / 3 V2
 - `app-kobra-sleep-ks1.swu` — Kobra S1
 - `app-kobra-sleep-k3m.swu` — Kobra 3 Max
 
-### 4. Instalacja na drukarce
+### 4. Installing on the printer
 
-Plik .swu kopiujesz na pendrive FAT32 jako `aGVscF9zb3Nf/update.swu`,
-wkładasz do włączonej drukarki z Rinkhals, czekasz na piknięcie
-i włączasz aplikację w Manage apps.
+Copy the .swu file to a FAT32 USB drive as `aGVscF9zb3Nf/update.swu`,
+plug it into the powered-on printer with Rinkhals, wait for the beep,
+and enable the app in Manage apps.

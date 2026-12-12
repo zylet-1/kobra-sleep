@@ -1,5 +1,5 @@
 {
-  "author": "Muse dla Oskara",
+  "author": "Muse for Oskar",
   "build": {
     "appId": "pl.oskar.kobrasleep",
     "directories": {
@@ -38,7 +38,7 @@
       "artifactName": "Kobra-Sleep-${version}-x64.exe"
     }
   },
-  "description": "Usypianie i budzenie drukarki Anycubic Kobra 3 V2 przez IP (Rinkhals, port 7130)",
+  "description": "Put an Anycubic Kobra 3 V2 printer to sleep and wake it up over IP (Rinkhals, port 7130)",
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
