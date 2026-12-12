@@ -21,7 +21,7 @@ mkdir -p "$OUT/classes" "$OUT/dex" ../dist
 # 3. Package resources + manifest
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$ANDROID_JAR" \
   --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0
+  --version-code 2 --version-name 1.1
 
 # 4. Add classes.dex
 (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)

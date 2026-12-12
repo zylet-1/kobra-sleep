@@ -4,9 +4,9 @@ const path = require('path');
 function createWindow() {
   const win = new BrowserWindow({
     width: 460,
-    height: 640,
+    height: 940,
     minWidth: 380,
-    minHeight: 520,
+    minHeight: 640,
     backgroundColor: '#0b1220',
     title: 'Kobra Sleep',
     icon: path.join(__dirname, 'assets', 'icon.png'),

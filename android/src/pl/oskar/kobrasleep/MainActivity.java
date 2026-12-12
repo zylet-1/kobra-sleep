@@ -2,21 +2,31 @@ package pl.oskar.kobrasleep;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
@@ -25,8 +35,26 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_IP = "100.78.76.74";
     private static final int PORT = 7130;
 
+    private static final long SCREEN_REFRESH_MS = 2000;
+
     private EditText ipField;
     private TextView statusView;
+    private ImageView screenView;
+    private TextView screenErrorView;
+
+    private final Handler screenHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService screenExecutor = Executors.newSingleThreadExecutor();
+    private boolean screenRefreshActive = false;
+    private boolean screenFetchInProgress = false;
+
+    private final Runnable screenRefreshTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!screenRefreshActive) return;
+            fetchScreen();
+            screenHandler.postDelayed(this, SCREEN_REFRESH_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,7 +66,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(64, 96, 64, 64);
+        root.setPadding(64, 64, 64, 64);
         root.setBackgroundColor(Color.parseColor("#0B1220"));
 
         TextView title = new TextView(this);
@@ -97,6 +125,34 @@ public class MainActivity extends Activity {
         refresh.setOnClickListener(v -> refreshStatus());
         root.addView(refresh);
 
+        TextView screenLabel = new TextView(this);
+        screenLabel.setText("Printer screen (live):");
+        screenLabel.setTextColor(Color.WHITE);
+        screenLabel.setTextSize(16);
+        screenLabel.setGravity(Gravity.CENTER);
+        screenLabel.setPadding(0, 40, 0, 16);
+        root.addView(screenLabel);
+
+        // Printer display is 272x480 (portrait); keep that aspect ratio.
+        float density = getResources().getDisplayMetrics().density;
+        int screenWidth = (int) (200 * density);
+        int screenHeight = (int) (screenWidth * 480f / 272f);
+        screenView = new ImageView(this);
+        screenView.setLayoutParams(new LinearLayout.LayoutParams(screenWidth, screenHeight));
+        screenView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        screenView.setAdjustViewBounds(true);
+        screenView.setBackgroundColor(Color.parseColor("#1E293B"));
+        screenView.setContentDescription("Printer screen preview");
+        root.addView(screenView);
+
+        screenErrorView = new TextView(this);
+        screenErrorView.setText("Loading printer screen…");
+        screenErrorView.setTextSize(14);
+        screenErrorView.setTextColor(Color.parseColor("#F59E0B"));
+        screenErrorView.setGravity(Gravity.CENTER);
+        screenErrorView.setPadding(0, 16, 0, 0);
+        root.addView(screenErrorView);
+
         TextView note = new TextView(this);
         note.setText("The phone must be on the same Wi-Fi network as the printer or connected to Tailscale. "
                 + "This is sleep, not power-off — a printer switched off at the power switch will not wake up over IP.");
@@ -106,8 +162,76 @@ public class MainActivity extends Activity {
         note.setPadding(0, 48, 0, 0);
         root.addView(note);
 
-        setContentView(root);
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setFillViewport(true);
+        scrollView.setBackgroundColor(Color.parseColor("#0B1220"));
+        scrollView.addView(root, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(scrollView);
         refreshStatus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        screenRefreshActive = true;
+        screenHandler.removeCallbacks(screenRefreshTask);
+        screenHandler.post(screenRefreshTask);
+    }
+
+    @Override
+    protected void onPause() {
+        screenRefreshActive = false;
+        screenHandler.removeCallbacks(screenRefreshTask);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        screenExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void fetchScreen() {
+        if (screenFetchInProgress) return;
+        screenFetchInProgress = true;
+        // Resolve the URL on the UI thread (reads the IP field).
+        final String url = baseUrl() + "/screen.png";
+        screenExecutor.execute(() -> {
+            Bitmap bitmap = null;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(6000);
+                conn.setUseCaches(false);
+                int code = conn.getResponseCode();
+                if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                try (InputStream in = conn.getInputStream()) {
+                    bitmap = BitmapFactory.decodeStream(in);
+                }
+                if (bitmap == null) throw new Exception("Could not decode screen image");
+            } catch (Exception e) {
+                bitmap = null;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            final Bitmap result = bitmap;
+            runOnUiThread(() -> {
+                screenFetchInProgress = false;
+                if (result != null) {
+                    screenView.setImageBitmap(result);
+                    screenErrorView.setVisibility(View.GONE);
+                } else {
+                    // Keep the last good frame (if any) and show the hint below it.
+                    screenErrorView.setText("Printer screen unavailable - enable Remote display "
+                            + "in Rinkhals Manage apps");
+                    screenErrorView.setVisibility(View.VISIBLE);
+                }
+            });
+        });
     }
 
     private String printerIp() {

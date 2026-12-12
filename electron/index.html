@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src http: https:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src http: https:; img-src http: https: data:">
 <title>Kobra Sleep</title>
 <style>
   * { box-sizing: border-box; }
@@ -28,6 +28,21 @@
   #stateIcon { font-size: 44px; line-height: 1.1; }
   #state { font-size: 21px; font-weight: 600; margin-top: 6px; }
   #detail { font-size: 13px; color: #94a3b8; margin-top: 6px; min-height: 18px; }
+  #screenBox {
+    margin: 0 0 24px; padding: 18px; border-radius: 16px;
+    background: #0f172a; border: 1px solid #1e293b;
+  }
+  #screenTitle { font-size: 15px; font-weight: 600; }
+  #screenHint { font-size: 12px; color: #64748b; margin: 4px 0 12px; }
+  #screenImg {
+    display: none; width: auto; max-width: 100%; max-height: 420px;
+    margin: 0 auto; border-radius: 10px; border: 1px solid #334155;
+    background: #000;
+  }
+  #screenError {
+    display: none; font-size: 13px; color: #fca5a5; line-height: 1.5;
+    padding: 22px 10px;
+  }
   button {
     width: 100%; font-size: 21px; font-weight: 600; padding: 17px;
     margin: 8px 0; border: 0; border-radius: 16px; cursor: pointer;
@@ -54,6 +69,13 @@
     <div id="detail"></div>
   </div>
 
+  <div id="screenBox">
+    <div id="screenTitle">Printer screen</div>
+    <div id="screenHint">Live preview, refreshed every 2 seconds.</div>
+    <img id="screenImg" alt="Printer screen preview">
+    <div id="screenError">Printer screen unavailable - enable Remote display in Rinkhals Manage apps</div>
+  </div>
+
   <button id="wake">☀️ Wake up the printer</button>
   <button id="sleep">🌙 Put the printer to sleep</button>
 
@@ -68,12 +90,15 @@
   const detailEl = document.getElementById('detail');
   const wakeBtn = document.getElementById('wake');
   const sleepBtn = document.getElementById('sleep');
+  const screenImg = document.getElementById('screenImg');
+  const screenError = document.getElementById('screenError');
   let busy = false;
 
   ipInput.value = localStorage.getItem('kobraSleepIp') || DEFAULT_IP;
   ipInput.addEventListener('input', () => {
     localStorage.setItem('kobraSleepIp', ipInput.value.trim());
     refreshStatus();
+    refreshScreen();
   });
 
   function baseUrl() {
@@ -146,8 +171,23 @@
   wakeBtn.addEventListener('click', () => sendCommand('wake_on', 'Waking up the printer'));
   sleepBtn.addEventListener('click', () => sendCommand('sleep_off', 'Putting the printer to sleep'));
 
+  function refreshScreen() {
+    screenImg.src = baseUrl() + '/screen.png?t=' + Date.now();
+  }
+
+  screenImg.addEventListener('load', () => {
+    screenImg.style.display = 'block';
+    screenError.style.display = 'none';
+  });
+  screenImg.addEventListener('error', () => {
+    screenImg.style.display = 'none';
+    screenError.style.display = 'block';
+  });
+
   refreshStatus();
   setInterval(refreshStatus, 5000);
+  refreshScreen();
+  setInterval(refreshScreen, 2000);
 </script>
 </body>
 </html>

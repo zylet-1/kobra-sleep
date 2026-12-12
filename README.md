@@ -1,7 +1,8 @@
 # Kobra Sleep
 
-An app for putting an Anycubic Kobra 3 V2 printer (Rinkhals) to sleep and
-waking it up from a phone, a computer, and via Muse.
+An app for putting an Anycubic Kobra 3 V2 printer (Rinkhals) to sleep,
+waking it up, and previewing its touchscreen from a phone, a computer,
+and via Muse.
 
 ## How it works
 
@@ -15,6 +16,24 @@ waking it up from a phone, a computer, and via Muse.
     fan off, screen backlight off (if the system allows it).
   - `POST /wake_on` — screen backlight on, buzzer beep, state "awake".
   - `GET /status` — current state: `awake` or `sleep`.
+  - `GET /screen.png` — a PNG screenshot of the printer touchscreen
+    (272x480), grabbed from the Rinkhals **Remote display** VNC server
+    on port **5900**. The control page and both clients (Android and
+    Electron) show it as a live preview refreshed every 2 seconds.
+
+## Printer screen preview (Remote display, VNC 5900)
+
+Since v1.1.0 the server can show you the printer's touchscreen. It
+connects to the Rinkhals Remote display app on `127.0.0.1:5900` with a
+tiny built-in VNC (RFB) client — no extra dependencies — and serves the
+frame as `GET /screen.png`. Screenshots are cached for 1.5 seconds, so
+several viewers do not overload the printer.
+
+Requirement: the **Remote display** app must be enabled in Rinkhals
+Manage apps on the printer. If it is off, `/screen.png` returns
+`503` with a hint, and the clients show
+"Printer screen unavailable - enable Remote display in Rinkhals
+Manage apps".
 
 ## Important limitation
 
@@ -30,7 +49,7 @@ network), but it is still on and reachable over IP/Tailscale.
 Package: `kobra-sleep-rinkhals-app.zip` (the `kobra-sleep/` directory with
 `app.json`, `app.sh`, `kobra_sleep.py`, and `.enabled`, so the app starts by
 itself after a printer restart). Ready-made clients: `dist/kobra-sleep.apk`
-(Android) and `dist/Kobra-Sleep-1.0.0-x86_64.AppImage` (Linux/Bazzite); both
+(Android) and `dist/Kobra-Sleep-1.1.0-x86_64.AppImage` (Linux/Bazzite); both
 have the printer's Tailscale address `100.78.76.74` pre-filled.
 
 Once Oskar turns the printer on:
@@ -44,7 +63,7 @@ Once Oskar turns the printer on:
 
 ## How to build a Rinkhals app as a .swu file
 
-This is how the `app-kobra-sleep-*.swu` files in Release v1.0.0 were built.
+This is how the `app-kobra-sleep-*.swu` files in the releases were built.
 
 ### 1. App structure
 
