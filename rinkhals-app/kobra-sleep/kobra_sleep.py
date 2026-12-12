@@ -7,7 +7,10 @@ Endpoints:
   POST /wake_on    -> screen backlight on, beep, state awake
   GET  /screen.png -> PNG screenshot of the printer touchscreen, taken from
                       the Rinkhals Remote display VNC server (127.0.0.1:5900)
-  GET  /           -> control page with a live printer screen preview
+  POST /touch      -> tap the printer touchscreen via VNC pointer events;
+                      JSON body {"x": 0.5, "y": 0.5} with normalized 0-1
+                      coordinates, or pixel coordinates (272x480 screen)
+  GET  /           -> control page with a live, tappable printer screen
 
 It talks to Moonraker on localhost:7125 for G-code.
 NOTE: this is sleep, not power-off. A printer switched off at the power
@@ -25,7 +28,7 @@ import urllib.request
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 PORT = int(os.environ.get("KOBRA_SLEEP_PORT", "7130"))
 MOONRAKER = os.environ.get("MOONRAKER_URL", "http://127.0.0.1:7125")
 STATE_FILE = os.environ.get("KOBRA_SLEEP_STATE", "/tmp/kobra-sleep.state")
@@ -40,18 +43,24 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 button{font-size:22px;padding:18px 28px;margin:10px;border:0;border-radius:16px;cursor:pointer}
 #wake{background:#22c55e;color:#06280f}#sleep{background:#334155;color:#fff}
 #state{font-size:20px;margin:18px}
-#screen{width:min(272px,80vw);border-radius:16px;border:2px solid #334155;background:#000}
+#screen{width:min(272px,80vw);border-radius:16px;border:2px solid #334155;background:#000;cursor:pointer;touch-action:manipulation}
 #screenNote{color:#94a3b8;font-size:14px;margin:10px auto;max-width:340px}</style></head><body>
 <h1>🖨️ Kobra Sleep</h1><div id="state">…</div>
 <img id="screen" alt="Printer screen">
-<div id="screenNote">Printer screen (Remote display, VNC port 5900), refreshed every 2 seconds.</div>
+<div id="screenNote">Printer screen (Remote display, VNC port 5900), refreshed every 2 seconds. Tap the screen to touch the printer.</div>
 <br>
 <button id="wake" onclick="cmd('wake_on')">☀️ Wake up (wake_on)</button>
 <button id="sleep" onclick="cmd('sleep_off')">🌙 Put to sleep (sleep_off)</button>
 <script>
 const img=document.getElementById('screen'),note=document.getElementById('screenNote');
 function refreshScreen(){img.src='/screen.png?t='+Date.now();}
-img.onload=()=>{note.textContent='Printer screen (Remote display, VNC port 5900), refreshed every 2 seconds.';};
+img.onload=()=>{note.textContent='Printer screen (Remote display, VNC port 5900), refreshed every 2 seconds. Tap the screen to touch the printer.';};
+img.addEventListener('click',async e=>{const r=img.getBoundingClientRect();
+const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+note.textContent='Touching printer screen…';
+try{await fetch('/touch',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({x:x,y:y})});setTimeout(refreshScreen,400);}
+catch(err){note.textContent='Touch failed - is Remote display enabled?';}});
 img.onerror=()=>{note.textContent='Printer screen unavailable. Enable the Remote display app in Rinkhals Manage apps on the printer.';};
 refreshScreen();setInterval(refreshScreen,2000);
 async function refresh(){try{let r=await fetch('/status');let j=await r.json();
@@ -150,11 +159,11 @@ def _png_rgb(width, height, rgb):
             + chunk(b"IEND", b""))
 
 
-def grab_screen_png(timeout=10):
-    """One screenshot from the local Remote display VNC server as PNG bytes.
+def _vnc_connect(timeout=10):
+    """Connect to the Remote display VNC server; return (sock, width, height).
 
     Minimal RFB client in pure Python: security type None (what Rinkhals
-    Remote display offers), 32 bpp pixel format, raw encoding only.
+    Remote display offers), shared session.
     """
     sock = socket.create_connection((VNC_HOST, VNC_PORT), timeout=timeout)
     try:
@@ -179,6 +188,50 @@ def grab_screen_png(timeout=10):
         width, height = struct.unpack(">HH", init[:4])
         name_len = struct.unpack(">I", init[20:24])[0]
         _recvn(sock, name_len)
+    except Exception:
+        sock.close()
+        raise
+    return sock, width, height
+
+
+def send_touch(x, y, timeout=10):
+    """Tap the printer touchscreen at (x, y) via VNC pointer events.
+
+    Coordinates are normalized 0-1 when both are <= 1, otherwise pixels.
+    Sends pointer move, button press and release, like a finger tap.
+    Returns the pixel coordinates that were tapped.
+    """
+    sock, width, height = _vnc_connect(timeout)
+    try:
+        if x <= 1 and y <= 1:
+            px = int(round(x * (width - 1)))
+            py = int(round(y * (height - 1)))
+        else:
+            px, py = int(round(x)), int(round(y))
+        px = max(0, min(width - 1, px))
+        py = max(0, min(height - 1, py))
+        # PointerEvent: message type 5, button mask, x, y
+        sock.sendall(struct.pack(">BBHH", 5, 0, px, py))  # move
+        time.sleep(0.05)
+        sock.sendall(struct.pack(">BBHH", 5, 1, px, py))  # press
+        time.sleep(0.12)
+        sock.sendall(struct.pack(">BBHH", 5, 0, px, py))  # release
+        time.sleep(0.05)
+    finally:
+        sock.close()
+    # The screen probably changed; drop the cached screenshot.
+    with _screen_lock:
+        _screen_cache["time"] = 0.0
+    return px, py
+
+
+def grab_screen_png(timeout=10):
+    """One screenshot from the local Remote display VNC server as PNG bytes.
+
+    32 bpp pixel format, raw encoding only.
+    """
+    sock, width, height = _vnc_connect(timeout)
+    try:
         # SetPixelFormat: 32 bpp, depth 24, true colour, shifts R16 G8 B0
         # (little-endian memory order is B, G, R, unused)
         sock.sendall(struct.pack(">BxxxBBBBHHHBBBxxx",
@@ -270,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/status":
             self._send(200, json.dumps({
                 "state": get_state(), "printer": "kobra-3-v2",
-                "version": VERSION, "screen": "/screen.png",
+                "version": VERSION, "screen": "/screen.png", "touch": "/touch",
                 "screen_error": _screen_cache["error"],
             }))
         elif path == "/screen.png":
@@ -290,10 +343,32 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized():
             self._send(401, json.dumps({"error": "bad token"}))
             return
-        if self.path == "/sleep_off":
+        path = self.path.split("?", 1)[0]
+        if path == "/sleep_off":
             self._send(200, json.dumps(do_sleep()))
-        elif self.path == "/wake_on":
+        elif path == "/wake_on":
             self._send(200, json.dumps(do_wake()))
+        elif path == "/touch":
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                x, y = float(payload["x"]), float(payload["y"])
+            except Exception:
+                self._send(400, json.dumps({
+                    "error": "expected JSON body {\"x\": 0.5, \"y\": 0.5} "
+                             "(normalized 0-1 or pixels)"}))
+                return
+            try:
+                px, py = send_touch(x, y)
+            except Exception as exc:
+                self._send(503, json.dumps({
+                    "error": "touch failed",
+                    "detail": str(exc),
+                    "hint": "Enable the Remote display app in Rinkhals "
+                            "Manage apps (VNC port 5900).",
+                }))
+                return
+            self._send(200, json.dumps({"ok": True, "x": px, "y": py}))
         else:
             self._send(404, json.dumps({"error": "not found"}))
 

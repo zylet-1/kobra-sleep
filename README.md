@@ -1,8 +1,8 @@
 # Kobra Sleep
 
 An app for putting an Anycubic Kobra 3 V2 printer (Rinkhals) to sleep,
-waking it up, and previewing its touchscreen from a phone, a computer,
-and via Muse.
+waking it up, and previewing and touching its touchscreen from a phone,
+a computer, and via Muse.
 
 ## How it works
 
@@ -20,14 +20,24 @@ and via Muse.
     (272x480), grabbed from the Rinkhals **Remote display** VNC server
     on port **5900**. The control page and both clients (Android and
     Electron) show it as a live preview refreshed every 2 seconds.
+  - `POST /touch` — tap the printer touchscreen. JSON body
+    `{"x": 0.5, "y": 0.5}` with normalized 0-1 coordinates (pixel
+    coordinates also work). The server sends VNC pointer events
+    (move, press, release) to the Remote display server, so tapping
+    the preview in the app clicks the real printer screen.
 
-## Printer screen preview (Remote display, VNC 5900)
+## Printer screen preview and touch (Remote display, VNC 5900)
 
-Since v1.1.0 the server can show you the printer's touchscreen. It
-connects to the Rinkhals Remote display app on `127.0.0.1:5900` with a
-tiny built-in VNC (RFB) client — no extra dependencies — and serves the
-frame as `GET /screen.png`. Screenshots are cached for 1.5 seconds, so
-several viewers do not overload the printer.
+Since v1.1.0 the server can show you the printer's touchscreen, and
+since v1.2.0 you can also touch it. It connects to the Rinkhals Remote
+display app on `127.0.0.1:5900` with a tiny built-in VNC (RFB)
+client — no extra dependencies — and serves the frame as
+`GET /screen.png`. Screenshots are cached for 1.5 seconds, so several
+viewers do not overload the printer. Tapping or clicking the preview
+in the control page, the Android app, or the Electron app sends
+`POST /touch` with the tap position, and the server forwards it to
+the printer as VNC pointer events (move, press, release) — the real
+touchscreen reacts as if you tapped it with a finger.
 
 Requirement: the **Remote display** app must be enabled in Rinkhals
 Manage apps on the printer. If it is off, `/screen.png` returns
@@ -49,7 +59,7 @@ network), but it is still on and reachable over IP/Tailscale.
 Package: `kobra-sleep-rinkhals-app.zip` (the `kobra-sleep/` directory with
 `app.json`, `app.sh`, `kobra_sleep.py`, and `.enabled`, so the app starts by
 itself after a printer restart). Ready-made clients: `dist/kobra-sleep.apk`
-(Android) and `dist/Kobra-Sleep-1.1.0-x86_64.AppImage` (Linux/Bazzite); both
+(Android) and `dist/Kobra-Sleep-1.2.0-x86_64.AppImage` (Linux/Bazzite); both
 have the printer's Tailscale address `100.78.76.74` pre-filled.
 
 Once Oskar turns the printer on:

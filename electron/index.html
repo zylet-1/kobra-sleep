@@ -37,7 +37,7 @@
   #screenImg {
     display: none; width: auto; max-width: 100%; max-height: 420px;
     margin: 0 auto; border-radius: 10px; border: 1px solid #334155;
-    background: #000;
+    background: #000; cursor: pointer;
   }
   #screenError {
     display: none; font-size: 13px; color: #fca5a5; line-height: 1.5;
@@ -71,7 +71,7 @@
 
   <div id="screenBox">
     <div id="screenTitle">Printer screen</div>
-    <div id="screenHint">Live preview, refreshed every 2 seconds.</div>
+    <div id="screenHint">Live preview, refreshed every 2 seconds. Click the screen to touch the printer.</div>
     <img id="screenImg" alt="Printer screen preview">
     <div id="screenError">Printer screen unavailable - enable Remote display in Rinkhals Manage apps</div>
   </div>
@@ -179,6 +179,22 @@
     screenImg.style.display = 'block';
     screenError.style.display = 'none';
   });
+  screenImg.addEventListener('click', async (e) => {
+    const r = screenImg.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    try {
+      await fetchWithTimeout(baseUrl() + '/touch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x, y }),
+      }, 10000);
+      setTimeout(refreshScreen, 400);
+    } catch (err) {
+      detailEl.textContent = 'Touch failed - is Remote display enabled on the printer?';
+    }
+  });
+
   screenImg.addEventListener('error', () => {
     screenImg.style.display = 'none';
     screenError.style.display = 'block';

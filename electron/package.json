@@ -38,7 +38,7 @@
       "artifactName": "Kobra-Sleep-${version}-x64.exe"
     }
   },
-  "description": "Put an Anycubic Kobra 3 V2 printer to sleep, wake it up over IP and preview its screen (Rinkhals, port 7130)",
+  "description": "Put an Anycubic Kobra 3 V2 printer to sleep, wake it up over IP, preview and touch its screen (Rinkhals, port 7130)",
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
@@ -51,5 +51,5 @@
     "start": "electron .",
     "dist:win": "electron-builder --win portable --x64"
   },
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

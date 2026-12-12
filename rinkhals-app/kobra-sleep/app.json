@@ -1,8 +1,8 @@
 {
     "$version": "1",
     "name": "Kobra Sleep",
-    "description": "Sleep and wake the printer over IP and preview its touchscreen: POST /sleep_off, POST /wake_on and GET /screen.png (Remote display VNC 5900) on port 7130",
-    "version": "1.1.0",
+    "description": "Sleep and wake the printer over IP, preview and touch its touchscreen: POST /sleep_off, POST /wake_on, GET /screen.png and POST /touch (Remote display VNC 5900) on port 7130",
+    "version": "1.2.0",
     "depends": [],
     "requirements": {
         "cpu": 0,

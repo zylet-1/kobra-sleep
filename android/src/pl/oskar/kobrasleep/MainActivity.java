@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -126,7 +127,7 @@ public class MainActivity extends Activity {
         root.addView(refresh);
 
         TextView screenLabel = new TextView(this);
-        screenLabel.setText("Printer screen (live):");
+        screenLabel.setText("Printer screen (live) — tap it to touch the printer:");
         screenLabel.setTextColor(Color.WHITE);
         screenLabel.setTextSize(16);
         screenLabel.setGravity(Gravity.CENTER);
@@ -143,6 +144,18 @@ public class MainActivity extends Activity {
         screenView.setAdjustViewBounds(true);
         screenView.setBackgroundColor(Color.parseColor("#1E293B"));
         screenView.setContentDescription("Printer screen preview");
+        // Tap on the preview = touch on the real printer touchscreen.
+        // The view keeps the 272x480 aspect ratio, so fractions map 1:1.
+        screenView.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN
+                    && v.getWidth() > 0 && v.getHeight() > 0) {
+                float x = event.getX() / v.getWidth();
+                float y = event.getY() / v.getHeight();
+                sendTouch(x, y);
+                v.performClick();
+            }
+            return true;
+        });
         root.addView(screenView);
 
         screenErrorView = new TextView(this);
@@ -260,13 +273,22 @@ public class MainActivity extends Activity {
     }
 
     private String http(String method, String path) throws Exception {
+        return http(method, path, null);
+    }
+
+    private String http(String method, String path, String jsonBody) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(baseUrl() + path).openConnection();
         conn.setRequestMethod(method);
         conn.setConnectTimeout(6000);
         conn.setReadTimeout(6000);
         if ("POST".equals(method)) {
             conn.setDoOutput(true);
-            conn.getOutputStream().write(new byte[0]);
+            if (jsonBody != null) {
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.getOutputStream().write(jsonBody.getBytes(StandardCharsets.UTF_8));
+            } else {
+                conn.getOutputStream().write(new byte[0]);
+            }
         }
         int code = conn.getResponseCode();
         BufferedReader reader = new BufferedReader(new InputStreamReader(
@@ -297,6 +319,21 @@ public class MainActivity extends Activity {
                 showStateFromJson(http("GET", "/status"));
             } catch (Exception e) {
                 setStatus("No connection to the printer ❌\nCheck the IP and whether the printer is on.");
+            }
+        });
+    }
+
+    private void sendTouch(float x, float y) {
+        // Normalized 0-1 coordinates; the printer server taps its
+        // touchscreen through the Remote display VNC pointer events.
+        final String body = "{\"x\":" + x + ",\"y\":" + y + "}";
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                http("POST", "/touch", body);
+                // Refresh the preview soon after the tap.
+                screenHandler.postDelayed(this::fetchScreen, 400);
+            } catch (Exception e) {
+                toast("Touch failed - is Remote display enabled on the printer?");
             }
         });
     }
